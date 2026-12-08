@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIGAME — FATEC Franca | Análise e Desenvolvimento de Sistemas</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#b91c1c" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <style>
+    body {
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    #campus-map {
+      height: 320px;
+      width: 100%;
+      border-radius: 0.75rem;
+      z-index: 1;
+    }
+    .tab-btn.active {
+      background-color: #b91c1c;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(185, 28, 28, 0.25);
+    }
+    body.logged-out #app-header,
+    body.logged-out #app-main,
+    body.logged-out #app-footer {
+      display: none;
+    }
+    body:not(.logged-out) #auth-screen {
+      display: none;
+    }
+  </style>
+</head>
+<body class="logged-out bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+  <!-- Tela de Login / Cadastro -->
+  <section id="auth-screen" class="min-h-screen flex items-center justify-center bg-slate-900 px-4 py-10">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
+      <div class="bg-slate-900 text-white px-6 py-5 flex items-center gap-3 border-b border-slate-800">
+        <div class="w-11 h-11 rounded-xl bg-red-700 flex items-center justify-center font-black text-lg">SG</div>
+        <div>
+          <h1 class="text-xl font-bold">SIGAME</h1>
+          <p class="text-xs text-slate-300">FATEC Franca • Análise e Desenvolvimento de Sistemas</p>
+        </div>
+      </div>
+      <div class="flex border-b border-slate-200">
+        <button type="button" data-auth-tab="login" class="auth-tab flex-1 py-3 text-sm font-semibold text-red-700 border-b-2 border-red-700">Entrar</button>
+        <button type="button" data-auth-tab="register" class="auth-tab flex-1 py-3 text-sm font-semibold text-slate-500 border-b-2 border-transparent">Criar conta</button>
+      </div>
+
+      <form id="login-form" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">E-mail (pessoal ou institucional)</label>
+          <input name="email" type="email" required autocomplete="username" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Senha</label>
+          <input name="password" type="password" required autocomplete="current-password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-sm font-semibold">Entrar</button>
+      </form>
+
+      <form id="register-form" class="hidden p-6 space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nome completo</label>
+          <input name="student_name" required minlength="2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">E-mail pessoal (usado no login)</label>
+          <input name="personal_email" type="email" required autocomplete="username" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">E-mail institucional (opcional)</label>
+          <input name="institutional_email" type="email" placeholder="nome.sobrenome@fatec.sp.gov.br" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Senha (mín. 6)</label>
+            <input name="password" type="password" required minlength="6" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Semestre atual</label>
+            <select name="current_semester" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="1">1º</option><option value="2">2º</option><option value="3">3º</option>
+              <option value="4">4º</option><option value="5">5º</option><option value="6">6º</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Código da turma</label>
+          <input name="invite_code" required placeholder="Peça ao representante da sala" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-sm font-semibold">Criar conta e entrar</button>
+      </form>
+    </div>
+  </section>
+  <!-- Barra Superior -->
+  <header id="app-header" class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-red-700 flex items-center justify-center font-black text-lg tracking-tight shadow">
+          SG
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight">SIGAME</h1>
+          </div>
+          <p class="text-xs text-slate-300">
+            FATEC Franca "Dr. Thomaz Novelino" • Análise e Desenvolvimento de Sistemas
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <div id="header-user-badge" class="text-xs font-semibold bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-white"></div>
+        <div id="header-emails-badge" class="hidden md:block text-xs bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-300">
+          E-mails não vinculados
+        </div>
+        <button
+          id="btn-enable-notifications"
+          type="button"
+          class="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition"
+        >
+          Ativar Notificações
+        </button>
+        <button
+          id="btn-logout"
+          type="button"
+          class="text-xs font-medium px-3 py-1.5 rounded-lg bg-red-800 hover:bg-red-700 text-white transition"
+        >
+          Sair
+        </button>
+      </div>
+    </div>
+
+    <!-- Navegação por Abas -->
+    <nav class="bg-slate-950/60 border-t border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex gap-2 overflow-x-auto">
+        <button class="tab-btn active px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition" data-tab="subjects">
+          Minhas Matérias & Notas
+        </button>
+        <button class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 whitespace-nowrap transition" data-tab="gps">
+          Presença GPS
+        </button>
+        <button class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 whitespace-nowrap transition flex items-center gap-2" data-tab="alerts">
+          Provas, Atividades & Alertas
+          <span id="alerts-badge" class="hidden px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-500 text-slate-950">0</span>
+        </button>
+        <button class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 whitespace-nowrap transition" data-tab="curriculum">
+          Grade FATEC Franca ADS
+        </button>
+        <button class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 whitespace-nowrap transition" data-tab="profile">
+          Perfil & E-mails
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Toast Global -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <main id="app-main" class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+    <!-- Cards de Resumo -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase">Média Geral (Semestre)</p>
+        <p id="kpi-overall-avg" class="text-2xl font-bold text-slate-900 mt-1">--</p>
+        <p class="text-xs text-slate-500 mt-1">Meta FATEC: 6,00</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase">Matérias Cursando</p>
+        <p id="kpi-subjects-count" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        <p id="kpi-semester-label" class="text-xs text-slate-500 mt-1">Semestre atual: 1º</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase">Alertas (3 dias / Semanal)</p>
+        <p id="kpi-alerts-count" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+        <p id="kpi-alerts-mode" class="text-xs text-slate-500 mt-1">Modo: Ambos</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase">Campus GPS</p>
+        <p class="text-sm font-bold text-slate-900 mt-1">FATEC Franca (ADS)</p>
+        <p id="kpi-radius-label" class="text-xs text-slate-500 mt-1">Raio de validação: 300m</p>
+      </div>
+    </section>
+
+    <!-- ABA 1: MINHAS MATÉRIAS & NOTAS -->
+    <section id="tab-subjects" class="tab-panel space-y-6">
+      <!-- Barra de Puxar Matérias da FATEC Franca -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Puxar Matérias da FATEC Franca — ADS</h2>
+          <p class="text-sm text-slate-600">
+            Importe automaticamente as disciplinas do semestre oficial do curso de Análise e Desenvolvimento de Sistemas ou filtre suas matérias.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="sync-semester-select" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium">
+            <option value="1">1º Semestre</option>
+            <option value="2">2º Semestre</option>
+            <option value="3">3º Semestre</option>
+            <option value="4">4º Semestre</option>
+            <option value="5">5º Semestre</option>
+            <option value="6">6º Semestre</option>
+          </select>
+          <button
+            id="btn-sync-curriculum"
+            type="button"
+            class="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-sm font-semibold shadow-sm transition"
+          >
+            Puxar Matérias do Semestre
+          </button>
+          <button
+            id="btn-toggle-custom-subject"
+            type="button"
+            class="px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-sm font-medium transition"
+          >
+            + Matéria Avulsa
+          </button>
+        </div>
+      </div>
+
+      <!-- Formulário Oculto: Adicionar Matéria Avulsa -->
+      <form id="custom-subject-form" class="hidden bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900 uppercase">Nova Matéria Avulsa / DP / Equivalência</h3>
+          <button type="button" id="btn-close-custom-subject" class="text-xs text-slate-500 hover:text-slate-800">Fechar</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Código / Sigla</label>
+            <input name="code" required placeholder="Ex: IAL002" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nome da Matéria</label>
+            <input name="name" required placeholder="Ex: Algoritmos e Lógica" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Semestre</label>
+            <select name="semester" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="1">1º Semestre</option>
+              <option value="2">2º Semestre</option>
+              <option value="3">3º Semestre</option>
+              <option value="4">4º Semestre</option>
+              <option value="5">5º Semestre</option>
+              <option value="6">6º Semestre</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Carga Horária (h)</label>
+            <input name="hours" type="number" value="80" min="20" max="200" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Total de Aulas</label>
+            <input name="total_classes" type="number" value="80" min="10" max="240" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Máx. Faltas (25%)</label>
+            <input name="max_absences" type="number" value="20" min="1" max="60" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Professor(a)</label>
+            <input name="professor" placeholder="Opcional" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="flex justify-end">
+          <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">
+            Salvar Matéria
+          </button>
+        </div>
+      </form>
+
+      <!-- Filtro de Semestre -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold text-slate-700">Filtrar exibição:</span>
+          <select id="filter-semester-select" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+            <option value="all">Todos os semestres carregados</option>
+            <option value="1">1º Semestre</option>
+            <option value="2">2º Semestre</option>
+            <option value="3">3º Semestre</option>
+            <option value="4">4º Semestre</option>
+            <option value="5">5º Semestre</option>
+            <option value="6">6º Semestre</option>
+          </select>
+        </div>
+        <span class="text-xs text-slate-500">
+          Dica: altere as notas B1/B2, pesos ou ponto por presença e clique em <strong>Salvar Notas</strong> em cada matéria.
+        </span>
+      </div>
+
+      <!-- Lista de Cards das Matérias -->
+      <div id="subjects-list" class="grid grid-cols-1 gap-5"></div>
+    </section>
+
+    <!-- ABA 2: PRESENÇA POR GPS -->
+    <section id="tab-gps" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Confirmar Presença por GPS / Geolocalização</h2>
+            <p class="text-sm text-slate-600 mt-1">
+              Campus configurado: <strong>FATEC Franca - Dr. Thomaz Novelino</strong><br />
+              Rua Irênio Grecco, 4580 — Vila Imperador, Franca/SP
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Matéria da Aula</label>
+            <select id="gps-subject-select" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Data da Aula</label>
+              <input id="gps-class-date" type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Observação</label>
+              <input id="gps-notes" placeholder="Ex: Sala 12 / Lab 3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <button
+            id="btn-gps-checkin"
+            type="button"
+            class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition"
+          >
+            Confirmar Presença com Meu GPS Agora
+          </button>
+
+          <div class="border-t border-slate-200 pt-3 flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input id="gps-simulate-campus" type="checkbox" class="rounded border-slate-300" />
+              Modo teste/simulação (usar coordenadas do campus se estiver no PC sem GPS)
+            </label>
+          </div>
+
+          <div id="gps-status-box" class="rounded-lg bg-slate-100 border border-slate-200 p-3 text-xs text-slate-700">
+            Aguardando leitura de geolocalização...
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Mapa OpenStreetMap — Raio de Presença FATEC Franca</h3>
+            <span class="text-xs text-slate-500">Mapa: OpenStreetMap</span>
+          </div>
+          <div id="campus-map"></div>
+          <p class="text-xs text-slate-500">
+            O círculo vermelho representa o raio permitido no campus. Você pode ajustar o raio na aba <strong>Perfil & E-mails</strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- Histórico Recente de Presenças e Faltas -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h3 class="text-sm font-bold text-slate-900 uppercase">Histórico de Presenças e Faltas</h3>
+        <div id="attendance-history" class="overflow-x-auto text-sm"></div>
+      </div>
+    </section>
+
+    <!-- ABA 3: PROVAS, ATIVIDADES & NOTIFICAÇÕES -->
+    <section id="tab-alerts" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Central de Alertas (Semanal / 3 Dias Antes)</h2>
+          <p class="text-sm text-slate-600">
+            Acompanhe todas as provas e datas de entrega de atividades, receba notificações no navegador ou exporte para seu calendário/e-mail.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-test-notification" type="button" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-semibold transition">
+            Testar Notificação Agora
+          </button>
+          <a id="link-ics" href="#" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+            Exportar Agenda (.ics)
+          </a>
+          <button id="btn-mailto-summary" type="button" class="px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-sm font-medium transition">
+            Enviar Resumo p/ E-mails
+          </button>
+        </div>
+      </div>
+
+      <div id="notifications-banner-list" class="space-y-3"></div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <h3 class="text-sm font-bold text-slate-900 uppercase">Todas as Provas e Entregas de Atividades</h3>
+        <div id="all-assessments-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ABA 4: GRADE CURRICULAR FATEC FRANCA ADS -->
+    <section id="tab-curriculum" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Matriz Curricular — FATEC Franca (ADS)</h2>
+          <p class="text-sm text-slate-600">
+            Consulte todas as disciplinas do 1º ao 6º semestre de Análise e Desenvolvimento de Sistemas e adicione individualmente ou por semestre.
+          </p>
+        </div>
+        <select id="catalog-semester-filter" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+          <option value="all">Todos os 6 semestres</option>
+          <option value="1">1º Semestre</option>
+          <option value="2">2º Semestre</option>
+          <option value="3">3º Semestre</option>
+          <option value="4">4º Semestre</option>
+          <option value="5">5º Semestre</option>
+          <option value="6">6º Semestre</option>
+        </select>
+      </div>
+      <div id="curriculum-catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ABA 5: PERFIL, VÍNCULO DE E-MAILS & PREFERÊNCIAS -->
+    <section id="tab-profile" class="tab-panel hidden">
+      <form id="profile-form" class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-6 max-w-4xl">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Perfil Acadêmico & Vínculo de E-mails</h2>
+          <p class="text-sm text-slate-600">
+            Vincule seu e-mail pessoal e seu e-mail institucional da FATEC/CPS e configure suas notificações e raio de GPS.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Aluno</label>
+            <input name="student_name" placeholder="Seu nome completo" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">RA (Registro Acadêmico)</label>
+            <input name="ra" placeholder="Ex: 1090482511001" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">E-mail Pessoal (também usado no login)</label>
+            <input name="personal_email" type="email" placeholder="seu.email@gmail.com" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">E-mail Institucional (FATEC / CPS)</label>
+            <input name="institutional_email" type="email" placeholder="nome.sobrenome@fatec.sp.gov.br" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <p id="institutional-domain-hint" class="text-[11px] text-slate-500 mt-1">
+              Sugestão: utilize seu endereço @fatec.sp.gov.br ou @cps.sp.gov.br.
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Turno</label>
+            <select name="shift" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="Noturno">Noturno</option>
+              <option value="Matutino">Matutino</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Semestre Atual (ADS)</label>
+            <select name="current_semester" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="1">1º Semestre</option>
+              <option value="2">2º Semestre</option>
+              <option value="3">3º Semestre</option>
+              <option value="4">4º Semestre</option>
+              <option value="5">5º Semestre</option>
+              <option value="6">6º Semestre</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Frequência de Notificações (Provas & Entregas)</label>
+            <select name="notification_mode" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="both">Ambos (3 dias antes + Resumo semanal)</option>
+              <option value="3_days">Somente 3 dias antes</option>
+              <option value="weekly">Somente resumo semanal</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Dia do Resumo Semanal</label>
+            <select name="weekly_day" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="domingo">Domingo</option>
+              <option value="segunda">Segunda-feira</option>
+              <option value="terca">Terça-feira</option>
+              <option value="quarta">Quarta-feira</option>
+              <option value="quinta">Quinta-feira</option>
+              <option value="sexta">Sexta-feira</option>
+              <option value="sabado">Sábado</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Raio de Validação GPS na FATEC Franca (metros)</label>
+            <input name="campus_radius_meters" type="number" min="50" max="5000" value="300" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="flex flex-col justify-center gap-2 pt-2">
+            <label class="flex items-center gap-2 text-sm text-slate-700">
+              <input name="notify_personal_email" type="checkbox" class="rounded border-slate-300" />
+              Incluir e-mail pessoal nos resumos/alertas
+            </label>
+            <label class="flex items-center gap-2 text-sm text-slate-700">
+              <input name="notify_institutional_email" type="checkbox" class="rounded border-slate-300" />
+              Incluir e-mail institucional nos resumos/alertas
+            </label>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2 border-t border-slate-200">
+          <button type="submit" class="px-5 py-2.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-sm font-semibold shadow-sm transition">
+            Salvar Perfil e E-mails
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <footer id="app-footer" class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+    SIGAME • FATEC Franca • Análise e Desenvolvimento de Sistemas
+  </footer>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

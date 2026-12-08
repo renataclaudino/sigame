@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Bancos de dados locais (contêm dados e senhas dos alunos)
+*.db
+*.db-wal
+*.db-shm
+
+# Sistema / editores
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+.env

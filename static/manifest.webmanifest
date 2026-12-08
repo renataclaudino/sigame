@@ -1,0 +1,10 @@
+{
+  "name": "SIGAME — FATEC Franca ADS",
+  "short_name": "SIGAME",
+  "description": "Sistema Integrado de Gestão Acadêmica e Monitoramento Estudantil — FATEC Franca ADS.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#b91c1c",
+  "lang": "pt-BR"
+}

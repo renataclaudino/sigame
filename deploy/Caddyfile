@@ -1,0 +1,19 @@
+# Escolha UMA das opcoes abaixo e copie para /etc/caddy/Caddyfile
+
+# ------------------------------------------------------------------
+# OPCAO 1 (RECOMENDADA): Dominio publico com HTTPS automatico (Let's Encrypt)
+# Funciona com DuckDNS gratuito + redirecionamento de portas 80 e 443 no roteador.
+# ------------------------------------------------------------------
+# sigame-franca.duckdns.org {
+#     encode gzip
+#     reverse_proxy 127.0.0.1:8000
+# }
+
+# ------------------------------------------------------------------
+# OPCAO 2: Rede local ou Cloudflare Tunnel (HTTP interno, Cloudflare faz o HTTPS)
+# Se usar Cloudflare Tunnel (cloudflared), deixe o Caddy ou aponte direto para 127.0.0.1:8000.
+# ------------------------------------------------------------------
+:80 {
+    encode gzip
+    reverse_proxy 127.0.0.1:8000
+}
